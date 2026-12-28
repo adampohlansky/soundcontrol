@@ -40,7 +40,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 <div id="msg" hidden role="alert"></div><progress id="pg" max="1" value="0" hidden></progress>
 <section class="card" id="intro"><h2>Erster Test</h2>
 <p>„Verbinden“ liest nur Geräteinfo und Einstellungen aus. Es wird nichts verstellt. Beim ersten Mal den JAB5 abgeklemmt lassen, ICP5 auf SW1 „Remote“.</p>
-<div class="row"><button id="demo">Ohne ICP5 ausprobieren</button></div></section>
+<div class="row"><button id="all">Alle Geräte anzeigen</button><button id="demo">Ohne ICP5 ausprobieren</button></div></section>
 <section class="card" id="lockc" hidden><h2>Regler sind gesperrt</h2><p id="lockt"></p>
 <div class="row"><button id="unlock" class="pri">Regler freigeben</button><button id="base2">2.1-Grundeinstellung …</button></div></section>
 <div id="ctl" hidden style="display:grid;gap:14px">
@@ -50,7 +50,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 <section class="card"><h2>Weiche</h2><div id="xo"></div></section>
 <section class="card"><h2>Einstellungen</h2><div class="row"><button id="reload">Neu einlesen</button><button id="save">Im ICP5 speichern …</button><button id="base">2.1-Grundeinstellung …</button></div>
 <p class="note">Sub ist DAC0, Sats sind DAC2 (links) und DAC3 (rechts). Gespeichert wird im ICP5, er muss also am JAB5 bleiben.</p></section></div>
-<details class="card"><summary>Protokoll</summary><pre id="log"></pre><button id="copy">Kopieren</button></details>
+<details class="card" id="more"><summary>Protokoll</summary><pre id="log"></pre><button id="copy">Kopieren</button></details>
 </main>
 <dialog id="dlg"><h2 id="dt"></h2><p id="dp"></p><div class="row"><button id="dn">Abbrechen</button><button id="dy" class="pri"></button></div></dialog>
 <script>
@@ -118,12 +118,12 @@ const W = {
 
 function msg(t, k = 'err') { const m = $('msg'); m.hidden = !t; m.className = k; m.textContent = t || ''; }
 function ask(t, p, y) { return new Promise(r => { $('dt').textContent = t; $('dp').textContent = p; $('dy').textContent = y; const d = $('dlg'); $('dy').onclick = () => d.close('y'); $('dn').onclick = () => d.close(''); d.returnValue = ''; d.onclose = () => r(d.returnValue === 'y'); d.showModal(); }); }
-function fail(e) { log('! ' + e.message); open = false; msg(e.message + '\nDie Regler sind gesperrt. Mit „Neu verbinden“ den tatsächlichen Stand wieder einlesen.'); drop(true); }
-function drop(keep) { sess++; clearInterval(beat); const d = dev; link = null; dev = null; st = null; open = false; pend.clear(); if (d && d.gatt.connected) d.gatt.disconnect(); if (!keep) msg(''); paint(); }
+function fail(e) { log('! ' + why(e)); open = false; msg(why(e) + '\nDie Regler sind gesperrt. Mit „Neu verbinden“ den tatsächlichen Stand wieder einlesen.'); drop(true); }
+function drop(keep) { sess++; clearInterval(beat); const d = dev; link = null; dev = null; st = null; open = false; pend.clear(); if (d) try { d.gatt.disconnect(); } catch { } if (!keep) msg(''); paint(); }
 const db = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1).replace('.', ',') + ' dB', hz = f => f >= 1000 ? (f / 1000).toString().replace('.', ',') + ' k' : f + '';
 
 function slider(host, name, min, max, step, val, fmt, on) { const d = document.createElement('div'); d.className = 'sl'; d.innerHTML = '<span></span><input type="range"><output></output>'; const [s, i, o] = d.children; s.textContent = name; Object.assign(i, { min, max, step, value: val }); i.setAttribute('aria-label', name); o.textContent = fmt(val); i.disabled = !open || busy; i.oninput = () => { const v = +i.value; o.textContent = fmt(v); on(v); }; host.append(d); return d; }
-function paint() { const c = !!st; $('st').textContent = !link ? 'Nicht verbunden' : (demo ? 'Vorführung, kein Gerät' : 'Verbunden: ' + (dev.name || 'ICP5')) + (c ? open ? '' : ' · nur lesen' : ''); $('st').className = link ? 'ok' : ''; $('con').textContent = link ? 'Trennen' : logL.length ? 'Neu verbinden' : 'Verbinden'; $('con').disabled = busy;
+function paint() { const c = !!st; $('st').textContent = !link ? 'Nicht verbunden' : (demo ? 'Vorführung, kein Gerät' : 'Verbunden: ' + (dev.name || 'ICP5')) + (c ? open ? '' : ' · nur lesen' : ''); $('st').className = link ? 'ok' : ''; $('con').textContent = link ? 'Trennen' : logL.length > 1 ? 'Neu verbinden' : 'Verbinden'; $('con').disabled = busy;
   $('intro').hidden = !!link; $('ctl').hidden = !c; $('ctl').style.display = c ? 'grid' : 'none'; $('lockc').hidden = !c || open; $('mute').disabled = !open || busy; if (!c) { $('mute').classList.remove('on'); $('mute').textContent = 'Stumm'; return; }
   const bad = implausible(st); $('unlock').disabled = busy || !!bad.length; $('base2').disabled = busy; for (const i of ['flat', 'reload', 'save', 'base']) $(i).disabled = busy || (!open && i !== 'reload'); $('save').disabled = $('save').disabled || !!bad.length;
   $('lockt').textContent = bad.length ? 'Der ICP5 enthält noch keine brauchbaren Werte (' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') + '). Zuerst die 2.1-Grundeinstellung schreiben.' : 'Angezeigt wird der Stand aus dem ICP5. Vor dem Freigeben Lautsprecher abklemmen oder sehr leise stellen.';
@@ -140,10 +140,23 @@ async function read() { if (pumping) await pumping; if (!link) throw Error('Verb
 
 async function start(tx) { link = new Link(tx); const id = await link.info(); log('Gerät: ' + id); if (id !== 'DSP1701.100.00.01') throw Error('Unbekannte Firmware im ICP5: „' + id + '“.'); try { await read(); } catch (e) { throw Error('Der ICP5 antwortet (' + id + '), aber die Einstellungen ließen sich nicht lesen: ' + e.message); } msg('Lesetest bestanden: Der ICP5 antwortet (' + id + '), und alle Einstellungen wurden gelesen. Es wurde nichts verstellt.', 'ok');
   clearInterval(beat); beat = setInterval(() => { if (link && !busy && !pend.size) link.req(RD, O.info, [0], { ms: 1000 }).catch(e => { if (link) fail(e); }); }, 5000); }
-$('con').onclick = async () => { if (link) return drop(); if (!navigator.bluetooth) return msg('Dieser Browser kann kein Bluetooth. Auf dem iPad die Seite in der App „Bluefy“ öffnen.');
-  let d; try { d = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'WONDOM' }], optionalServices: [0xFFF0] }); } catch (e) { if (e.name !== 'NotFoundError') msg('Bluetooth-Auswahl fehlgeschlagen: ' + e.message); return; }
-  demo = false; msg(''); await job(async () => { dev = d; const my = ++sess; d.addEventListener('gattserverdisconnected', () => { if (my === sess) fail(Error('Bluetooth-Verbindung getrennt.')); }); const s = await (await d.gatt.connect()).getPrimaryService(0xFFF0), n = await s.getCharacteristic(0xFFF1), w = await s.getCharacteristic(0xFFF2); n.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (link && my === sess) link.data([...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)]); }); await n.startNotifications(); await sleep(200);
-    await start(b => w.writeValueWithoutResponse ? w.writeValueWithoutResponse(b) : w.writeValue(b)); }); };
+/* Bluefy nimmt Kennungen nur als ausgeschriebenen Text zuverlässig an, nicht als Zahl. */
+const VER = 'Version 2', uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`, why = e => (e && (e.message || e.name)) || String(e);
+async function stepBt(name, ms, fn) { log('· ' + name + ' …'); let t; try { const r = await Promise.race([fn(), new Promise((_, rej) => { t = setTimeout(() => rej(Error('keine Reaktion nach ' + ms / 1000 + ' s')), ms); })]); log('· ' + name + ': ok'); return r; } catch (e) { throw Error('Schritt „' + name + '“ fehlgeschlagen: ' + why(e)); } finally { clearTimeout(t); } }
+async function connect(all) { if (link || busy) return; if (!navigator.bluetooth) return msg('Dieser Browser kann kein Bluetooth. Auf dem iPad die Seite in der App „Bluefy“ öffnen.');
+  log(VER + ' · ' + navigator.userAgent); log('· Geräteauswahl' + (all ? ' (alle Geräte)' : '') + ' …'); let d;
+  try { const o = { optionalServices: [uuid('fff0')] }; if (all) o.acceptAllDevices = true; else o.filters = [{ namePrefix: 'WONDOM' }]; d = await navigator.bluetooth.requestDevice(o); }
+  catch (e) { log('! Auswahl: ' + (e && e.name || '') + ' ' + why(e)); paint(); $('more').open = true; return msg('Kein Gerät ausgewählt (' + why(e) + ').\nTaucht der ICP5 nicht auf: „Alle Geräte anzeigen“ versuchen und andere Bluetooth-Apps ganz schließen.', 'warn'); }
+  log('· Gewählt: ' + (d.name || 'ohne Namen')); demo = false; msg('');
+  await job(async () => { dev = d; const my = ++sess; d.addEventListener('gattserverdisconnected', () => { if (my === sess) fail(Error('Bluetooth-Verbindung getrennt.')); });
+    const live = v => { if (my !== sess) throw Error('Bluetooth-Verbindung getrennt.'); return v; };
+    const g = live(await stepBt('Verbinden', 15000, () => d.gatt.connect())), s = live(await stepBt('Dienst FFF0', 10000, () => g.getPrimaryService(uuid('fff0')))), n = live(await stepBt('Empfang FFF1', 10000, () => s.getCharacteristic(uuid('fff1')))), w = live(await stepBt('Senden FFF2', 10000, () => s.getCharacteristic(uuid('fff2'))));
+    n.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (link && my === sess) link.data([...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)]); });
+    live(await stepBt('Empfang einschalten', 10000, () => n.startNotifications())); await sleep(200); live();
+    await start(b => w.writeValueWithoutResponse ? w.writeValueWithoutResponse(b) : w.writeValue(b)); }); if (!st) $('more').open = true; }
+$('con').onclick = () => link ? drop() : connect(false);
+$('all').onclick = () => connect(true);
+log(VER);
 $('demo').onclick = () => { demo = true; dev = null; msg(''); sim = new Sim(); sim.cb = b => link && link.data([...b]); job(() => start(b => { sim.tx(b); })); };
 $('unlock').onclick = () => { open = true; msg(''); paint(); };
 $('mute').onclick = () => { const v = st.on ? 0 : 1; W.on(v).then(() => st && paint()); };
