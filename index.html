@@ -16,14 +16,14 @@ button.pri{background:var(--acc);border-color:var(--acc);color:var(--accink);fon
 button.stop{border-color:var(--err);color:var(--err);font-weight:600}button.stop.on{background:var(--err);color:var(--card)}
 button:disabled,select:disabled,input:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.note{font-size:.9rem;color:var(--dim);margin:8px 0 0}
+.note{font-size:.9rem;color:var(--dim);margin:8px 0 0}.note.hot{color:var(--warn);font-weight:600}
 #msg{padding:12px 14px;border-radius:8px;white-space:pre-line}#msg.err{background:var(--errbg);color:var(--err)}#msg.warn{background:var(--warnbg);color:var(--warn)}#msg.ok{background:var(--card);border:1px solid var(--acc)}
 .sl{display:grid;grid-template-columns:110px 1fr 92px;gap:14px;align-items:center;padding:10px 0}
 .sl output,.eq output{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;white-space:nowrap}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:46px;background:transparent;margin:0;touch-action:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-12px;border-radius:50%;background:var(--acc);border:3px solid var(--card);box-shadow:0 0 0 1px var(--acc)}
-.eq{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px}
+.eq{display:grid;grid-template-columns:repeat(var(--n,10),minmax(0,1fr));gap:4px;margin-top:10px}
 .eq div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}.eq output{font-size:.85rem}.eq span{font-size:.8rem;color:var(--dim);white-space:nowrap}
 .eq .v{height:220px;width:46px;position:relative;overflow:visible}.eq .v input{position:absolute;width:220px;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg)}
 .tabs button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
@@ -32,7 +32,7 @@ select{font:inherit;min-height:46px;border:1px solid var(--line);border-radius:8
 pre{font:12px/1.5 ui-monospace,Consolas,monospace;overflow:auto;max-height:260px;background:var(--soft);padding:10px;border-radius:8px;margin:10px 0;-webkit-user-select:text;user-select:text}
 progress{width:100%;accent-color:var(--acc)}summary{cursor:pointer;min-height:32px}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:min(520px,92vw);padding:20px}dialog::backdrop{background:#0008}dialog p{white-space:pre-line}
-@media(max-width:640px){.sl{grid-template-columns:1fr auto}.sl input{grid-column:1/-1;grid-row:2}.x{grid-template-columns:1fr auto}.x input,.x select{grid-column:1/-1}.eq{overflow-x:auto;grid-template-columns:repeat(10,48px)}}
+@media(max-width:640px){.sl{grid-template-columns:1fr auto}.sl input{grid-column:1/-1;grid-row:2}.x{grid-template-columns:1fr auto}.x input,.x select{grid-column:1/-1}.eq{overflow-x:auto;grid-template-columns:repeat(var(--n,10),48px)}}
 </style></head><body>
 <header><h1>JAB5 Klangregler</h1><span id="st" role="status">Nicht verbunden</span>
 <button id="mute" class="stop" disabled aria-pressed="false">Stumm</button><button id="con" class="pri">Verbinden</button></header>
@@ -44,9 +44,9 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 <section class="card" id="lockc" hidden><h2>Regler sind gesperrt</h2><p id="lockt"></p>
 <div class="row"><button id="unlock" class="pri">Regler freigeben</button><button id="base2">2.1-Grundeinstellung …</button></div></section>
 <div id="ctl" hidden style="display:grid;gap:14px">
-<section class="card"><h2>Pegel</h2><div id="lev"></div></section>
+<section class="card"><h2>Pegel</h2><div id="lev"></div><p class="note" id="peak"></p></section>
 <section class="card"><h2>Equalizer</h2><div class="row tabs" id="tabs"></div><div class="eq" id="eq"></div>
-<div class="row" style="margin-top:10px"><button id="flat">Alle Bänder auf 0 dB</button></div><p class="note" id="eqn"></p></section>
+<div class="row" style="margin-top:10px"><button id="flat">Diesen Equalizer auf 0 dB</button><button id="lay" class="pri">Neuen Equalizer einrichten …</button></div><p class="note" id="eqn"></p></section>
 <section class="card"><h2>Weiche</h2><div id="xo"></div></section>
 <section class="card"><h2>Einstellungen</h2><div class="row"><button id="reload">Neu einlesen</button><button id="save">Im ICP5 speichern …</button><button id="base">2.1-Grundeinstellung …</button></div>
 <p class="note">Sub sind DAC0 und DAC1 (gleiches Signal), Sats sind DAC2 (links) und DAC3 (rechts). Gespeichert wird im ICP5, er muss also am JAB5 bleiben.</p></section></div>
@@ -88,7 +88,7 @@ class Link {
 
 /* Simulierter ICP5 für Vorführung und Test */
 class Sim { constructor() { this.m = new Uint8Array(SIZE); this.pos = 0; this.writes = []; this.off = false; const s = (o, a) => this.m.set(a, o); s(0, f32(-20)); this.m[4] = 1; for (const i of [0, 1]) { s(5 + 5 * i, f32(0)); this.m[9 + 5 * i] = 1; }
-    for (let c = 0; c < 6; c++) { const o = oB(c); s(o, f32(-10)); BANDS.forEach((f, k) => s(o + 4 + 6 * k, [...u16(f), 0, 0, 7, 1])); s(o + 64, [...u16(c === 2 || c === 3 ? 100 : 20), 0, 9, c === 2 || c === 3 ? 4 : 0, 0]); s(o + 70, [...u16(c < 2 ? 100 : 20000), 0, 8, c < 2 ? 4 : 0, 0]); s(o + 76, f32(.04)); s(o + 80, [0, 1, 1]); } }
+    for (let c = 0; c < 6; c++) { const o = oB(c); s(o, f32(-10)); LAY(c).forEach(([f, q], k) => s(o + 4 + 6 * k, [...u16(f), 0, 0, q, 1])); s(o + 64, [...u16(c === 2 || c === 3 ? 100 : 20), 0, 9, c === 2 || c === 3 ? 2 : 0, 0]); s(o + 70, [...u16(c < 2 ? 100 : 20000), 0, 8, c < 2 ? 2 : 0, 0]); s(o + 76, f32(.04)); s(o + 80, [0, 1, 1]); } }
   async tx(b) { if (this.off) return; const f = new Rx().push(b)[0]; if (!f) return; const r = this.reply(f); if (r) { await sleep(4); for (let i = 0; i < r.length; i += 20) this.cb(r.slice(i, i + 20)); } }
   reply({ fn, opt, d }) { const m = this.m, D = x => frame(DATA, opt, x);
     if (fn === RD) { if (opt === O.info) return D([0, ...[...'DSP1701.100.00.01'].map(c => c.charCodeAt()), 0]); if (opt === O.bak && d[0] === 1) { this.pos = 0; return D([1, ...u16(SIZE), 0, 0]); } if (opt === O.bak && d[0] === 2) { const p = m.slice(this.pos, this.pos + 128); this.pos += p.length; return D([2, ...p]); } return null; }
@@ -98,12 +98,27 @@ class Sim { constructor() { this.m = new Uint8Array(SIZE); this.pos = 0; this.wr
     else if (opt === O.eq) { if (d[1] === 10) m[oB(c) + 82] = d[2]; else { const o = oB(c) + 4 + 6 * d[2]; if (d[1] === 2) s(o, d.slice(3)); else m[o + { 1: 2, 0: 4, 8: 5 }[d[1]]] = d[3]; } }
     return frame(ACK, opt, [0]); } }
 
-const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], GRP = { sub: [0, 1], sat: [2, 3], all: [0, 1, 2, 3] }, OCT = ['Aus', '6 dB/Okt.', '12 dB/Okt.', '18 dB/Okt.', '24 dB/Okt.'], STEP = 1.5;
-let link = null, dev = null, st = null, open = false, demo = false, busy = false, tab = 'sat', beat = 0, sim = null, sess = 0;
+/* Drei unabhängige Equalizer auf 10 Bändern je Ausgang:
+   Sub-Ausgänge: 6 eigene + 4 tiefe Gesamt-Bänder. Sat-Ausgänge: 9 eigene + Gesamt 63 Hz; ab 125 Hz teilen sich Sats und Gesamt ein Band, dort steht die Summe.
+   Die Gesamt-Werte stehen zusätzlich im abgeschalteten Ausgang 4, so lassen sie sich nach dem Einlesen wieder trennen. */
+const ALL = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], EQF = { sub: [30, 50, 80, 120, 180, 250], sat: [80, ...ALL.slice(2)], all: ALL }, EQMAX = 6;
+const LAY = c => c < 2 ? [...EQF.sub.map(f => [f, 20]), ...ALL.slice(0, 4).map(f => [f, 14])] : c < 4 ? [...EQF.sat.map(f => [f, 14]), [63, 14]] : ALL.map(f => [f, 14]);
+const layoutOk = s => [0, 1, 2, 3, 4].every(c => LAY(c).every(([f, q], k) => s.out[c].eq[k].f === f && Math.round(s.out[c].eq[k].q * 10) === q));
+const r1 = x => Math.round(x * 10) / 10; let mix = null;
+function split(s) { if (!layoutOk(s)) return null; const g = c => s.out[c].eq.map(b => b.on ? b.g : 0), all = g(4), a = g(0), b = g(2); return { all, sub: a.slice(0, 6), sat: b.slice(0, 9).map((v, i) => r1(i ? v - all[i + 1] : v)) }; }
+function eqSet(kind, i, v) { mix[kind][i] = v; const sub = (k, x) => GRP.sub.forEach(c => W.eq(c, k, x)), sat = (k, x) => GRP.sat.forEach(c => W.eq(c, k, x));
+  if (kind === 'sub') sub(i, v); else if (kind === 'sat') sat(i, r1(v + (i ? mix.all[i + 1] : 0))); else { W.eq(4, i, v); if (i < 4) sub(6 + i, v); if (i === 1) sat(9, v); if (i > 1) sat(i - 1, r1(v + mix.sat[i - 1])); } }
+function eqList() { const l = []; for (let c = 0; c < 6; c++) for (let k = 0; k < 10; k++) l.push([O.eq, [c, 1, k, 0]]); for (let c = 0; c < 6; c++) { LAY(c).forEach(([f, q], k) => l.push([O.eq, [c, 2, k, ...u16(f)]], [O.eq, [c, 0, k, q]], [O.eq, [c, 8, k, 1]])); l.push([O.eq, [c, 10, 1]]); } return l; }
+/* Höchster Pegel eines Ausgangs bei voll ausgesteuerter Quelle, aus Lautstärke, Pegel, Equalizer und Weiche */
+function peakDb(c) { const o = st.out[c]; let m = -200; for (let n = 0; n <= 120; n++) { const f = 20 * Math.pow(1000, n / 120); let d = st.vol + o.gain; if (o.eqOn) for (const b of o.eq) if (b.on && b.g) { const A = Math.pow(10, b.g / 40), w = 2 * Math.PI * b.f / 48000, x = 2 * Math.PI * f / 48000, al = Math.sin(w) / 2 / b.q, cs = Math.cos(w), mag = (p, q, r) => (p + q * Math.cos(x) + r * Math.cos(2 * x)) ** 2 + (q * Math.sin(x) + r * Math.sin(2 * x)) ** 2; d += 10 * Math.log10(mag(1 + al * A, -2 * cs, 1 - al * A) / mag(1 + al / A, -2 * cs, 1 - al / A)); }
+    d -= 10 * o.hp.oct * Math.log10(1 + (o.hp.f / f) ** 4) + 10 * o.lp.oct * Math.log10(1 + (f / o.lp.f) ** 4); if (d > m) m = d; } return m; }
+function peak() { const P = $('peak'); if (!st || implausible(st).length) { P.textContent = ''; return; } const a = Math.max(peakDb(0), peakDb(1)), b = Math.max(peakDb(2), peakDb(3)), hot = a > .05 || b > .05; P.className = 'note' + (hot ? ' hot' : ''); P.textContent = 'Höchster Pegel bei voll ausgesteuerter Quelle: Sub ' + db(r1(a)) + ', Sats ' + db(r1(b)) + '.' + (hot ? ' Über 0 dB kann es verzerren: Lautstärke, Pegel oder Equalizer senken.' : ''); }
+const GRP = { sub: [0, 1], sat: [2, 3] }, OCT = ['Aus', '12 dB/Okt.', '24 dB/Okt.', '36 dB/Okt.', '48 dB/Okt.'], STEP = 1.5;
+let link = null, dev = null, st = null, open = false, demo = false, busy = false, tab = 'sub', beat = 0, sim = null, sess = 0;
 
 /* Warteschlange: je Regler zählt nur der neueste Wert. Pegel steigen höchstens 1,5 dB je Befehl. */
 const pend = new Map(); let pumping = null;
-function put(key, opt, enc, val, { from, first, done } = {}) { const old = pend.get(key), e = { opt, enc, val, cur: old && from !== undefined ? old.cur : from, done }; if (first) { const r = [...pend].filter(x => x[0] !== key); pend.clear(); pend.set(key, e); r.forEach(x => pend.set(...x)); } else pend.set(key, e); if (!pumping) pumping = pump().finally(() => { pumping = null; }); return pumping; }
+function put(key, opt, enc, val, { from, first, done } = {}) { const old = pend.get(key), e = { opt, enc, val, cur: old && from !== undefined ? old.cur : from, done }; if (first) { const r = [...pend].filter(x => x[0] !== key); pend.clear(); pend.set(key, e); r.forEach(x => pend.set(...x)); } else pend.set(key, e); if (!pumping) pumping = pump().finally(() => { pumping = null; peak(); }); return pumping; }
 async function pump() { await 0; const own = link; try { while (pend.size && link === own && link) { const [key, e] = pend.entries().next().value, up = e.cur !== undefined && e.val > e.cur + STEP, v = up ? e.cur + STEP : e.val;
       await own.req(WR, e.opt, e.enc(v)); if (link !== own) return; e.done && e.done(v); const now = pend.get(key); if (now === e) { pend.delete(key); if (up) { e.cur = v; pend.set(key, e); } } else if (now && now.cur !== undefined) now.cur = v; } } catch (e) { if (link === own) { pend.clear(); fail(e); } } }
 
@@ -129,19 +144,21 @@ function paint() { const c = !!st; $('st').textContent = !link ? 'Nicht verbunde
   $('lockt').textContent = bad.length ? 'Der ICP5 enthält noch keine brauchbaren Werte (' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ' …' : '') + '). Zuerst die 2.1-Grundeinstellung schreiben.' : 'Angezeigt wird der Stand aus dem ICP5. Vor dem Freigeben Lautsprecher abklemmen oder sehr leise stellen.';
   $('mute').classList.toggle('on', !st.on); $('mute').setAttribute('aria-pressed', !st.on); $('mute').textContent = st.on ? 'Stumm' : 'Stumm: an';
   const L = $('lev'), sat = st.out[2], sub = st.out[0]; L.replaceChildren(); if (!bad.length) { const top = v => Math.max(0, Math.ceil(v)); slider(L, 'Lautstärke', -60, top(st.vol), .5, st.vol, db, W.vol); slider(L, 'Sub', -40, top(sub.gain), .5, sub.gain, db, v => GRP.sub.forEach(c => W.gain(c, v))); slider(L, 'Sats', -40, top(sat.gain), .5, sat.gain, db, v => GRP.sat.forEach(c => W.gain(c, v))); }
-  $('tabs').replaceChildren(...[['sat', 'Sats'], ['sub', 'Sub'], ['all', 'Alle']].map(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; paint(); }; return b; }));
-  const ch = GRP[tab], E = $('eq'); E.replaceChildren(); if (!bad.length) st.out[ch[0]].eq.forEach((b, k) => { const d = document.createElement('div'); d.innerHTML = '<output></output><div class="v"><input type="range" min="-12" max="6" step="0.5"></div><span></span>'; const o = d.children[0], i = d.querySelector('input'), f = v => db(v).replace(' dB', ''); i.value = b.on ? b.g : 0; o.textContent = f(+i.value); i.disabled = !open || busy; i.setAttribute('aria-label', `${b.f} Hz`); d.children[2].textContent = hz(b.f); i.oninput = () => { o.textContent = f(+i.value); ch.forEach(c => W.eq(c, k, +i.value)); }; E.append(d); });
-  const diff = ch.some(c => st.out[c].eq.some((b, k) => b.g !== st.out[ch[0]].eq[k].g || b.f !== st.out[ch[0]].eq[k].f)); $('eqn').textContent = 'Werte in dB, Frequenzen in Hz. Anhebung ist auf +6 dB begrenzt.' + (diff ? ' Die gewählten Kanäle sind verschieden eingestellt. Verschobene Bänder werden angeglichen.' : '') + (ch.some(c => !st.out[c].eqOn) ? ' Der Equalizer ist im ICP5 ausgeschaltet, die Grundeinstellung schaltet ihn ein.' : '');
+  $('tabs').replaceChildren(...[['sub', 'Sub'], ['sat', 'Sats'], ['all', 'Gesamt']].map(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; paint(); }; return b; }));
+  const E = $('eq'), has = !!mix && !bad.length; E.replaceChildren(); $('tabs').hidden = $('flat').hidden = !has; $('lay').hidden = has; $('lay').disabled = !open || busy || !!bad.length;
+  if (has) { const F = EQF[tab]; E.style.setProperty('--n', F.length); F.forEach((f0, k) => { const d = document.createElement('div'); d.innerHTML = `<output></output><div class="v"><input type="range" min="${-EQMAX}" max="${EQMAX}" step="0.5"></div><span></span>`; const o = d.children[0], i = d.querySelector('input'), f = v => db(v).replace(' dB', ''), kind = tab; i.value = mix[kind][k]; o.textContent = f(+i.value); i.disabled = !open || busy; i.setAttribute('aria-label', `${f0} Hz`); d.children[2].textContent = hz(f0); i.oninput = () => { o.textContent = f(+i.value); eqSet(kind, k, +i.value); }; E.append(d); }); }
+  $('eqn').textContent = has ? { sub: 'Wirkt nur auf den Sub.', sat: 'Wirkt nur auf die Sats.', all: 'Wirkt auf Sub und Sats zusammen und kommt zu deren eigenen Einstellungen dazu.' }[tab] + ' Werte in dB, Frequenzen in Hz.' : 'Im ICP5 ist noch die alte Bandaufteilung. Beim Einrichten werden alle Equalizer auf 0 dB gesetzt, Pegel und Weiche bleiben.';
+  peak();
   const X = $('xo'); X.replaceChildren(); if (!bad.length) for (const [n, g, w, max] of [['Sub bis', 'sub', 'lp', 250], ['Sats ab', 'sat', 'hp', 500]]) { const p = st.out[GRP[g][0]][w], d = slider(X, n, 40, max, 5, p.f, v => v + ' Hz', v => GRP[g].forEach(c => W.pf(c, w, v))); d.className = 'x'; const s = document.createElement('select'); s.setAttribute('aria-label', n + ', Steilheit'); OCT.forEach((t, i) => { const o = new Option(t, i, false, i === p.oct); if (!i) o.disabled = true; s.add(o); }); s.disabled = !open || busy; s.onchange = () => GRP[g].forEach(c => W.po(c, w, +s.value)); d.append(s); }
 }
 async function job(fn) { if (busy) return; busy = true; paint(); $('pg').hidden = false; $('pg').value = 0; try { await fn(); } catch (e) { fail(e); } finally { busy = false; $('pg').hidden = true; paint(); } }
 const prog = v => { $('pg').value = v; };
-async function read() { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); st = decode(await link.snapshot(prog)); }
+async function read() { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); st = decode(await link.snapshot(prog)); mix = split(st); }
 
 async function start(tx) { link = new Link(tx); const id = await link.info(); log('Gerät: ' + id); if (id !== 'DSP1701.100.00.01') throw Error('Unbekannte Firmware im ICP5: „' + id + '“.'); try { await read(); } catch (e) { throw Error('Der ICP5 antwortet (' + id + '), aber die Einstellungen ließen sich nicht lesen: ' + e.message); } msg('Lesetest bestanden: Der ICP5 antwortet (' + id + '), und alle Einstellungen wurden gelesen. Es wurde nichts verstellt.', 'ok');
   clearInterval(beat); beat = setInterval(() => { if (link && !busy && !pend.size) link.req(RD, O.info, [0], { ms: 1000 }).catch(e => { if (link) fail(e); }); }, 5000); }
 /* Bluefy nimmt Kennungen nur als ausgeschriebenen Text zuverlässig an, nicht als Zahl. */
-const VER = 'Version 4', uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`, why = e => (e && (e.message || e.name)) || String(e);
+const VER = 'Version 6', uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`, why = e => (e && (e.message || e.name)) || String(e);
 async function stepBt(name, ms, fn) { log('· ' + name + ' …'); let t; try { const r = await Promise.race([fn(), new Promise((_, rej) => { t = setTimeout(() => rej(Error('keine Reaktion nach ' + ms / 1000 + ' s')), ms); })]); log('· ' + name + ': ok'); return r; } catch (e) { throw Error('Schritt „' + name + '“ fehlgeschlagen: ' + why(e)); } finally { clearTimeout(t); } }
 async function connect(all) { if (link || busy) return; if (!navigator.bluetooth) return msg('Dieser Browser kann kein Bluetooth. Auf dem iPad die Seite in der App „Bluefy“ öffnen.');
   log(VER + ' · ' + navigator.userAgent); log('· Geräteauswahl' + (all ? ' (alle Geräte)' : '') + ' …'); let d;
@@ -160,17 +177,19 @@ log(VER);
 $('demo').onclick = () => { demo = true; dev = null; msg(''); sim = new Sim(); sim.cb = b => link && link.data([...b]); job(() => start(b => { sim.tx(b); })); };
 $('unlock').onclick = () => { open = true; msg(''); paint(); };
 $('mute').onclick = () => { const v = st.on ? 0 : 1; W.on(v).then(() => st && paint()); };
-$('flat').onclick = () => { GRP[tab].forEach(c => st.out[c].eq.forEach((b, k) => W.eq(c, k, 0))); pumping && pumping.then(() => st && paint()); };
+$('flat').onclick = () => { EQF[tab].forEach((_, k) => eqSet(tab, k, 0)); paint(); };
+$('lay').onclick = async () => { if (!await ask('Neuen Equalizer einrichten?', 'Alle Equalizer-Bänder werden auf 0 dB gesetzt und neu aufgeteilt. Pegel und Weiche bleiben.\n\nMusik dabei am besten pausieren. Dauerhaft wird es erst mit „Im ICP5 speichern“.', 'Einrichten')) return;
+  job(async () => { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); const l = eqList(); for (let i = 0; i < l.length; i++) { await link.req(WR, l[i][0], l[i][1]); prog(i / l.length); } await read(); if (!mix || st.out.slice(0, 5).some(o => o.eq.some(b => b.g))) { open = false; throw Error('Kontrolllesen: Im ICP5 stehen andere Werte als geschrieben.'); } msg('Neuer Equalizer eingerichtet und kontrolliert.', 'ok'); }); };
 $('reload').onclick = () => job(read);
 $('save').onclick = async () => { if (!await ask('Im ICP5 speichern?', 'Der jetzige Stand überschreibt die bisher im ICP5 gespeicherten Werte. Er wird danach bei jedem Einschalten in den JAB5 geladen.', 'Speichern')) return; job(async () => { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); await link.req(WR, O.bak, [0, 0]); await link.req(RD, O.bak, [1]); await link.req(WR, O.bak, [2, 1], { ms: 25000, tries: 1 }); msg('Im ICP5 gespeichert.', 'ok'); }); };
 
 /* Vollständiger, bekannter Ausgangszustand für 2.1. Bleibt stumm, bis „Stumm“ gelöst wird. */
 function baseList() { const l = [[O.en, [1, 0, 0]], [O.vol, f32(-40)]]; for (const i of [0, 1]) l.push([O.gain, [0, i, ...f32(0)]], [O.en, [0, i, 1]]);
   for (let c = 0; c < 6; c++) { const sub = c < 2, sat = c === 2 || c === 3; l.push([O.en, [2, c, sub || sat ? 1 : 0]], [O.gain, [1, c, ...f32(-10)]], [O.ph, [2, c, 0]], [O.del, [c, ...f32(.04)]]);
-    for (const [i, t, f, o] of [[0, 9, sat ? 100 : 20, sat ? 4 : 0], [1, 8, sub ? 100 : 20000, sub ? 4 : 0]]) l.push([O.flt, [c, 3, i, t]], [O.flt, [c, 2, i, ...u16(f)]], [O.flt, [c, 0, i, o]]);
-    BANDS.forEach((f, k) => l.push([O.eq, [c, 2, k, ...u16(f)]], [O.eq, [c, 1, k, 0]], [O.eq, [c, 0, k, 7]], [O.eq, [c, 8, k, 1]])); l.push([O.eq, [c, 10, 1]]); } return l; }
+    for (const [i, t, f, o] of [[0, 9, sat ? 100 : 20, sat ? 2 : 0], [1, 8, sub ? 100 : 20000, sub ? 2 : 0]]) l.push([O.flt, [c, 3, i, t]], [O.flt, [c, 2, i, ...u16(f)]], [O.flt, [c, 0, i, o]]);
+  } return [...l, ...eqList()]; }
 async function base() { if (!await ask('2.1-Grundeinstellung schreiben?', 'Lautsprecher vorher abklemmen.\n\nErsetzt alle Werte: stumm, Lautstärke −40 dB, Sub und Sats −10 dB, Equalizer flach, Weiche 100 Hz mit 24 dB/Okt. Der Sub liegt auf DAC0 und DAC1, die Digitalausgänge werden abgeschaltet.\n\nDauerhaft wird es erst mit „Im ICP5 speichern“.', 'Schreiben')) return;
-  job(async () => { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); const l = baseList(); for (let i = 0; i < l.length; i++) { await link.req(WR, l[i][0], l[i][1]); prog(i / l.length); } await read(); const o = st.out, ok = !implausible(st).length && !st.on && st.vol === -40 && o.slice(0, 4).every(x => x.gain === -10 && x.eq.every((b, k) => b.f === BANDS[k] && b.g === 0 && b.q === .7)) && [0, 1].every(c => o[c].on && o[c].lp.f === 100 && o[c].lp.oct === 4) && [2, 3].every(c => o[c].hp.f === 100 && o[c].hp.oct === 4);
+  job(async () => { if (pumping) await pumping; if (!link) throw Error('Verbindung getrennt.'); const l = baseList(); for (let i = 0; i < l.length; i++) { await link.req(WR, l[i][0], l[i][1]); prog(i / l.length); } await read(); const o = st.out, ok = !implausible(st).length && !st.on && st.vol === -40 && o.slice(0, 4).every(x => x.gain === -10 && x.eq.every(b => b.g === 0)) && !!mix && [0, 1].every(c => o[c].on && o[c].lp.f === 100 && o[c].lp.oct === 2) && [2, 3].every(c => o[c].hp.f === 100 && o[c].hp.oct === 2);
     if (!ok) { open = false; throw Error('Kontrolllesen: Im ICP5 stehen andere Werte als geschrieben.'); } open = true; msg('Grundeinstellung geschrieben und kontrolliert. Der Ausgang ist noch stumm.', 'ok'); }); }
 $('base').onclick = $('base2').onclick = base;
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(logL.join('\n')); $('copy').textContent = 'Kopiert'; } catch { getSelection().selectAllChildren($('log')); $('copy').textContent = 'Markiert, bitte kopieren'; } setTimeout(() => { $('copy').textContent = 'Kopieren'; }, 2000); };
