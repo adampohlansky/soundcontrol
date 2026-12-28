@@ -47,7 +47,7 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 <section class="card"><h2>Pegel</h2><div id="lev"></div><p class="note" id="peak"></p></section>
 <section class="card"><h2>Equalizer</h2><div class="row tabs" id="tabs"></div><div class="eq" id="eq"></div>
 <div class="row" style="margin-top:10px"><button id="flat">Diesen Equalizer auf 0 dB</button><button id="lay" class="pri">Neuen Equalizer einrichten …</button></div><p class="note" id="eqn"></p></section>
-<section class="card"><h2>Weiche</h2><div id="xo"></div><p class="note" id="phn"></p></section>
+<section class="card"><h2>Weiche</h2><div id="xo"></div><p class="note" id="phn" style="white-space:pre-line"></p></section>
 <section class="card"><h2>Einstellungen</h2><div class="row"><button id="reload">Neu einlesen</button><button id="save">Im ICP5 speichern …</button><button id="base">2.1-Grundeinstellung …</button></div>
 <p class="note">Sub sind DAC0 und DAC1 (gleiches Signal), Sats sind DAC2 (links) und DAC3 (rechts). Gespeichert wird im ICP5, er muss also am JAB5 bleiben.</p></section></div>
 <details class="card" id="more"><summary>Protokoll</summary><pre id="log"></pre><button id="copy">Kopieren</button></details>
@@ -159,7 +159,8 @@ function paint() { const c = !!st; $('st').textContent = !link ? 'Nicht verbunde
   peak();
   const X = $('xo'); X.replaceChildren(); if (!bad.length) for (const [n, g, w, max] of [['Sub bis', 'sub', 'lp', 250], ['Sats ab', 'sat', 'hp', 500]]) { const p = st.out[GRP[g][0]][w], d = slider(X, n, g === 'sub' ? 50 : 40, max, 5, p.f, v => v + ' Hz', v => { GRP[g].forEach(c => W.pf(c, w, v)); if (g === 'sub') setPhase(phi, v); }); d.className = 'x'; const s = document.createElement('select'); s.setAttribute('aria-label', n + ', Steilheit'); OCT.forEach((t, i) => { const o = new Option(t, i, false, i === p.oct); if (!i) o.disabled = true; s.add(o); }); s.disabled = !open || busy; s.onchange = () => GRP[g].forEach(c => W.po(c, w, +s.value)); d.append(s); }
   if (!bad.length) { slider(X, 'Sub-Phase', 0, 180, 5, phi, v => v + '°', v => setPhase(v)).className = 'x'; }
-  $('phn').textContent = bad.length ? '' : 'Sub-Phase: Der Winkel gilt bei der Frequenz von „Sub bis“. 180° ist die volle Umkehr. Beim Verschieben kann es leise knacken.';
+  if (!bad.length) { const h = st.out[0].hp, d = slider(X, 'Rumpelfilter', 20, 40, 1, Math.max(20, Math.min(40, h.f)), v => v + ' Hz', v => GRP.sub.forEach(c => W.pf(c, 'hp', v))); d.className = 'x'; const s = document.createElement('select'); s.setAttribute('aria-label', 'Rumpelfilter, Steilheit'); OCT.slice(0, 3).forEach((t, i) => s.add(new Option(t, i, false, i === h.oct))); if (h.oct > 2) s.add(new Option(OCT[h.oct], h.oct, false, true)); s.disabled = !open || busy; s.onchange = () => { const f = +d.querySelector('input').value; GRP.sub.forEach(c => { W.pf(c, 'hp', f); W.po(c, 'hp', +s.value); }); }; d.append(s); }
+  $('phn').textContent = bad.length ? '' : 'Rumpelfilter: Nimmt dem Sub alles unterhalb der Frequenz weg, zum Beispiel Plattenrumpeln. Danach die Sub-Phase neu abgleichen.\nSub-Phase: Der Winkel gilt bei der Frequenz von „Sub bis“. 180° ist die volle Umkehr. Beim Verschieben kann es leise knacken.';
 }
 async function job(fn) { if (busy) return; busy = true; paint(); $('pg').hidden = false; $('pg').value = 0; try { await fn(); } catch (e) { fail(e); } finally { busy = false; $('pg').hidden = true; paint(); } }
 const prog = v => { $('pg').value = v; };
@@ -168,7 +169,7 @@ async function read() { if (pumping) await pumping; if (!link) throw Error('Verb
 async function start(tx) { link = new Link(tx); const id = await link.info(); log('Gerät: ' + id); if (id !== 'DSP1701.100.00.01') throw Error('Unbekannte Firmware im ICP5: „' + id + '“.'); try { await read(); } catch (e) { throw Error('Der ICP5 antwortet (' + id + '), aber die Einstellungen ließen sich nicht lesen: ' + e.message); } msg('Lesetest bestanden: Der ICP5 antwortet (' + id + '), und alle Einstellungen wurden gelesen. Es wurde nichts verstellt.', 'ok');
   clearInterval(beat); beat = setInterval(() => { if (link && !busy && !pend.size) link.req(RD, O.info, [0], { ms: 1000 }).catch(e => { if (link) fail(e); }); }, 5000); }
 /* Bluefy nimmt Kennungen nur als ausgeschriebenen Text zuverlässig an, nicht als Zahl. */
-const VER = 'Version 7', uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`, why = e => (e && (e.message || e.name)) || String(e);
+const VER = 'Version 8', uuid = n => `0000${n}-0000-1000-8000-00805f9b34fb`, why = e => (e && (e.message || e.name)) || String(e);
 async function stepBt(name, ms, fn) { log('· ' + name + ' …'); let t; try { const r = await Promise.race([fn(), new Promise((_, rej) => { t = setTimeout(() => rej(Error('keine Reaktion nach ' + ms / 1000 + ' s')), ms); })]); log('· ' + name + ': ok'); return r; } catch (e) { throw Error('Schritt „' + name + '“ fehlgeschlagen: ' + why(e)); } finally { clearTimeout(t); } }
 async function connect(all) { if (link || busy) return; if (!navigator.bluetooth) return msg('Dieser Browser kann kein Bluetooth. Auf dem iPad die Seite in der App „Bluefy“ öffnen.');
   log(VER + ' · ' + navigator.userAgent); log('· Geräteauswahl' + (all ? ' (alle Geräte)' : '') + ' …'); let d;
